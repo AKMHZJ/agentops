@@ -1,0 +1,229 @@
+{
+  "info": {
+    "name": "CRUD Master - Play With Containers (Fixed)",
+    "description": "Fixed Postman collection for testing the API gateway, inventory, and billing endpoints on localhost:3000.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "movie_id",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Inventory API",
+      "item": [
+        {
+          "name": "Get all movies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/movies",
+              "host": ["{{base_url}}"],
+              "path": ["api", "movies"]
+            },
+            "description": "Returns all movies in the inventory database."
+          },
+          "response": []
+        },
+        {
+          "name": "Get movies filtered by title",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/movies?title=Inception",
+              "host": ["{{base_url}}"],
+              "path": ["api", "movies"],
+              "query": [
+                {
+                  "key": "title",
+                  "value": "Inception"
+                }
+              ]
+            },
+            "description": "Returns movies whose title contains 'Inception'."
+          },
+          "response": []
+        },
+        {
+          "name": "Create a movie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201 || pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    if (data.id) {",
+                  "        pm.collectionVariables.set('movie_id', data.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Inception\",\n  \"description\": \"A mind-bending thriller about dreams within dreams\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/movies",
+              "host": ["{{base_url}}"],
+              "path": ["api", "movies"]
+            },
+            "description": "Creates a new movie and saves the returned id to {{movie_id}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Get movie by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/movies/{{movie_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "movies", "{{movie_id}}"]
+            },
+            "description": "Retrieves the movie with the saved movie_id."
+          },
+          "response": []
+        },
+        {
+          "name": "Update movie by id",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Inception (2010)\",\n  \"description\": \"Updated description for the movie\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/movies/{{movie_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "movies", "{{movie_id}}"]
+            },
+            "description": "Updates the movie with id {{movie_id}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete movie by id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/movies/{{movie_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "movies", "{{movie_id}}"]
+            },
+            "description": "Deletes the movie with id {{movie_id}}."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete all movies",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/movies",
+              "host": ["{{base_url}}"],
+              "path": ["api", "movies"]
+            },
+            "description": "Deletes every movie in the inventory database. Use with caution."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Billing API",
+      "item": [
+        {
+          "name": "Create an order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"3\",\n  \"number_of_items\": \"5\",\n  \"total_amount\": \"180\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/billing",
+              "host": ["{{base_url}}"],
+              "path": ["api", "billing"]
+            },
+            "description": "Sends an order to the gateway, which publishes it to RabbitMQ."
+          },
+          "response": []
+        },
+        {
+          "name": "Create another order (different user)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"7\",\n  \"number_of_items\": \"2\",\n  \"total_amount\": \"45.50\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/billing",
+              "host": ["{{base_url}}"],
+              "path": ["api", "billing"]
+            },
+            "description": "Second sample order to test queueing."
+          },
+          "response": []
+        },
+        {
+          "name": "Get all orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/orders",
+              "host": ["{{base_url}}"],
+              "path": ["api", "orders"]
+            },
+            "description": "Retrieves orders from the billing service via the gateway."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
