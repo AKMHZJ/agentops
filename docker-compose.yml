@@ -1,0 +1,106 @@
+services:
+
+  # ---------- databases (private: no "ports:" = unreachable from the host) ----------
+  inventory-db:
+    build: ./Dockerfiles/inventory-db        # folder containing the Dockerfile
+    environment:                             # read by entrypoint.sh on first start
+      POSTGRES_USER: ${INVENTORY_DB_USER}    # ${...} is filled from .env
+      POSTGRES_PASSWORD: ${INVENTORY_DB_PASSWORD}
+      POSTGRES_DB: ${INVENTORY_DB_NAME}
+    volumes:
+      - inventory-db-data:/var/lib/postgresql/data   # data survives restarts
+    healthcheck:                             # "healthy" = Postgres accepts connections
+      test: ["CMD-SHELL", "pg_isready -U ${INVENTORY_DB_USER} -d ${INVENTORY_DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  billing-db:
+    build: ./Dockerfiles/billing-db
+    environment:
+      POSTGRES_USER: ${BILLING_DB_USER}
+      POSTGRES_PASSWORD: ${BILLING_DB_PASSWORD}
+      POSTGRES_DB: ${BILLING_DB_NAME}
+    volumes:
+      - billing-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${BILLING_DB_USER} -d ${BILLING_DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # ---------- message queue ----------
+  rabbit-queue:
+    build: ./Dockerfiles/rabbit-queue
+    environment:                             # overrides the guest/guest in its Dockerfile
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "127.0.0.1:15672:15672"              # management UI, reachable from this VM only
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/5672'"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  # ---------- business services ----------
+  inventory-app:
+    build: ./Dockerfiles/inventory-app
+    environment:
+      INVENTORY_HOST: 0.0.0.0                # listen on all interfaces inside the container
+      INVENTORY_PORT: 8080
+      INVENTORY_DEBUG: "false"
+      DB_USER: ${INVENTORY_DB_USER}
+      DB_PASSWORD: ${INVENTORY_DB_PASSWORD}
+      DB_HOST: inventory-db                  # service name = hostname on the compose network
+      DB_NAME: ${INVENTORY_DB_NAME}
+    depends_on:
+      inventory-db:
+        condition: service_healthy           # wait until the DB is ready
+
+  billing-app:
+    build: ./Dockerfiles/billing-app
+    environment:
+      BILLING_HOST: 0.0.0.0
+      BILLING_PORT: 8080
+      DB_USER: ${BILLING_DB_USER}
+      DB_PASSWORD: ${BILLING_DB_PASSWORD}
+      DB_HOST: billing-db
+      DB_NAME: ${BILLING_DB_NAME}
+      RABBITMQ_HOST: rabbit-queue
+      RABBITMQ_PORT: 5672
+      RABBITMQ_QUEUE: ${RABBITMQ_QUEUE}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}   # the worker's variable name
+    depends_on:
+      billing-db:
+        condition: service_healthy
+      rabbit-queue:
+        condition: service_healthy
+
+  api-gateway-app:
+    build: ./Dockerfiles/api-gateway
+    environment:
+      GATEWAY_HOST: 0.0.0.0
+      GATEWAY_PORT: 3000
+      GATEWAY_DEBUG: "false"
+      INVENTORY_SERVICE_URL: http://inventory-app:8080
+      BILLING_SERVICE_URL: http://billing-app:8080
+      RABBITMQ_HOST: rabbit-queue
+      RABBITMQ_PORT: 5672
+      RABBITMQ_QUEUE: ${RABBITMQ_QUEUE}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASS: ${RABBITMQ_PASSWORD}       # the gateway's variable name
+    ports:
+      - "3000:3000"                          # the ONLY public door
+    depends_on:
+      inventory-app:
+        condition: service_started
+      billing-app:
+        condition: service_started
+      rabbit-queue:
+        condition: service_healthy
+
+volumes:
+  inventory-db-data:
+  billing-db-data:

@@ -85,8 +85,6 @@ def queue_order():
     print("startttttttttttttttt")
 
     credentials = pika.PlainCredentials(RABBITMQ_USER, RABBITMQ_PASS)
-    print(RABBITMQ_USER)
-    print(RABBITMQ_PASS)
     print(RABBITMQ_HOST)
     print(RABBITMQ_QUEUE)
 
