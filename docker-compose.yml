@@ -101,6 +101,20 @@ services:
       rabbit-queue:
         condition: service_healthy
 
+  # ---------- local model server ----------
+  ollama:
+    image: docker.io/ollama/ollama:latest   # full name: Podman needs the registry
+    volumes:
+      - ollama-data:/root/.ollama           # where Ollama stores models
+    ports:
+      - "127.0.0.1:11434:11434"             # reachable from this VM only, not public
+    healthcheck:
+      test: ["CMD", "ollama", "list"]       # succeeds when the server answers
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
 volumes:
   inventory-db-data:
   billing-db-data:
+  ollama-data:
