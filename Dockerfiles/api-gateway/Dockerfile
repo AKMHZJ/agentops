@@ -18,4 +18,4 @@ RUN mkdir -p /var/logs/api-gateway
 
 EXPOSE 3000
 
-CMD ["python3", "server.py"]
+CMD ["opentelemetry-instrument", "python3", "server.py"]

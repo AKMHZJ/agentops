@@ -50,6 +50,13 @@ services:
       INVENTORY_HOST: 0.0.0.0                # listen on all interfaces inside the container
       INVENTORY_PORT: 8080
       INVENTORY_DEBUG: "false"
+      OTEL_SERVICE_NAME: inventory-app
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: none      # we only want traces for now
+      OTEL_LOGS_EXPORTER: none
+      OTEL_BSP_SCHEDULE_DELAY: "1000"  # export spans every 1 s (dev only)
       DB_USER: ${INVENTORY_DB_USER}
       DB_PASSWORD: ${INVENTORY_DB_PASSWORD}
       DB_HOST: inventory-db                  # service name = hostname on the compose network
@@ -84,6 +91,13 @@ services:
       GATEWAY_HOST: 0.0.0.0
       GATEWAY_PORT: 3000
       GATEWAY_DEBUG: "false"
+      OTEL_SERVICE_NAME: api-gateway-app
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: none      # we only want traces for now
+      OTEL_LOGS_EXPORTER: none
+      OTEL_BSP_SCHEDULE_DELAY: "1000"  # export spans every 1 s (dev only)
       INVENTORY_SERVICE_URL: http://inventory-app:8080
       BILLING_SERVICE_URL: http://billing-app:8080
       RABBITMQ_HOST: rabbit-queue
