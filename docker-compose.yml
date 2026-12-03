@@ -125,6 +125,9 @@ services:
       PROMPT_NAME: movie-assistant
       PROMPT_VERSION: v1
       MAX_TOOL_CALLS: "3"
+      OTEL_SERVICE_NAME: agent-app
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_BSP_SCHEDULE_DELAY: "1000"        # export spans every 1 s (dev only)
     volumes:
       - ./prompts:/prompts:ro
     ports:
@@ -134,6 +137,20 @@ services:
         condition: service_healthy
       api-gateway-app:
         condition: service_started
+
+  # ---------- observability ----------
+  otel-collector:
+    image: docker.io/otel/opentelemetry-collector-contrib:latest
+    volumes:
+      - ./observability/collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    depends_on:
+      jaeger:
+        condition: service_started
+
+  jaeger:
+    image: docker.io/jaegertracing/jaeger:latest
+    ports:
+      - "127.0.0.1:16686:16686"                  # trace UI, this VM only
 
 volumes:
   inventory-db-data:
