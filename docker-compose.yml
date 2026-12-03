@@ -114,6 +114,27 @@ services:
       timeout: 5s
       retries: 12
 
+  # ---------- the agent ----------
+  agent-app:
+    build: ./agent-app
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      GATEWAY_URL: http://api-gateway-app:3000   # the ONLY way into the system
+      MODEL_ONPREM: llama3.2:3b
+      PROMPT_DIR: /prompts
+      PROMPT_NAME: movie-assistant
+      PROMPT_VERSION: v1
+      MAX_TOOL_CALLS: "3"
+    volumes:
+      - ./prompts:/prompts:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      ollama:
+        condition: service_healthy
+      api-gateway-app:
+        condition: service_started
+
 volumes:
   inventory-db-data:
   billing-db-data:
