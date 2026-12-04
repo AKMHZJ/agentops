@@ -3,8 +3,11 @@ import requests
 import os
 import pika
 import json
+from opentelemetry import propagate, trace
+from opentelemetry.trace import SpanKind
 
 gateway_bp = Blueprint("gateway_bp", __name__)
+tracer = trace.get_tracer("api-gateway")
 
 INVENTORY_SERVICE_URL = os.getenv("INVENTORY_SERVICE_URL")
 BILLING_SERVICE_URL = os.getenv("BILLING_SERVICE_URL")
@@ -104,20 +107,28 @@ def queue_order():
             queue=RABBITMQ_QUEUE, durable=True, arguments={"x-queue-type": "quorum"}
         )
 
-        # Publish the message
+        # Publish the message inside a PRODUCER span; the trace context travels in the headers
         message = request.get_json()
-        channel.basic_publish(
-            exchange="",
-            routing_key=RABBITMQ_QUEUE,
-            body=json.dumps(
-                {
-                    "user_id": message["user_id"],
-                    "number_of_items": message["number_of_items"],
-                    "total_amount": message["total_amount"],
-                }
-            ),
-            properties=pika.BasicProperties(content_type="application/json")
-        )
+        with tracer.start_as_current_span(f"publish {RABBITMQ_QUEUE}", kind=SpanKind.PRODUCER) as span:
+            span.set_attribute("messaging.system", "rabbitmq")
+            span.set_attribute("messaging.destination.name", RABBITMQ_QUEUE)
+            span.set_attribute("messaging.operation.type", "publish")
+            trace_headers = {}
+            propagate.inject(trace_headers)   # writes the "traceparent" header into the dict
+            channel.basic_publish(
+                exchange="",
+                routing_key=RABBITMQ_QUEUE,
+                body=json.dumps(
+                    {
+                        "user_id": message["user_id"],
+                        "number_of_items": message["number_of_items"],
+                        "total_amount": message["total_amount"],
+                    }
+                ),
+                properties=pika.BasicProperties(
+                    content_type="application/json", headers=trace_headers
+                ),
+            )
         connection.close()
         return {"message": "Order request accepted"}, 202
 

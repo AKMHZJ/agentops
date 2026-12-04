@@ -2,6 +2,10 @@ import pika
 import json
 import os
 from .models.models import db, Order
+from opentelemetry import propagate, trace
+from opentelemetry.trace import SpanKind, Status, StatusCode
+
+tracer = trace.get_tracer("billing-app")
 
 def start_order_consumer(app):
     """Background worker to consume order messages from RabbitMQ"""
@@ -30,7 +34,15 @@ def start_order_consumer(app):
     print("RABBITMQ_QUEUE")
 
     def callback(ch, method, properties, body):
-        with app.app_context():
+        headers = {k: (v.decode() if isinstance(v, bytes) else v)
+                   for k, v in (properties.headers or {}).items()}
+        parent_ctx = propagate.extract(headers)   # rebuilds the trace context from "traceparent"
+        with tracer.start_as_current_span(
+            f"process {queue}", context=parent_ctx, kind=SpanKind.CONSUMER
+        ) as span, app.app_context():
+            span.set_attribute("messaging.system", "rabbitmq")
+            span.set_attribute("messaging.destination.name", queue)
+            span.set_attribute("messaging.operation.type", "process")
             try:
                 data = json.loads(body)
                 # Create the order in the Billing DB using required fields
@@ -44,6 +56,8 @@ def start_order_consumer(app):
                 print(f" [x] Order recorded for User {data['user_id']}")
             except Exception as e:
                 print(f" [!] Error processing message: {e}")
+                span.record_exception(e)
+                span.set_status(Status(StatusCode.ERROR, type(e).__name__))
         ch.basic_ack(delivery_tag=method.delivery_tag)
 
     channel.basic_qos(prefetch_count=1)

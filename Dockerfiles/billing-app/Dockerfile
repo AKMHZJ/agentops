@@ -18,4 +18,4 @@ COPY src/billing-app/ ./
 
 EXPOSE 8080
 
-CMD ["python3", "server.py"]
+CMD ["opentelemetry-instrument", "python3", "server.py"]

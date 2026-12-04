@@ -70,6 +70,13 @@ services:
     environment:
       BILLING_HOST: 0.0.0.0
       BILLING_PORT: 8080
+      OTEL_SERVICE_NAME: billing-app
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      OTEL_BSP_SCHEDULE_DELAY: "1000"
       DB_USER: ${BILLING_DB_USER}
       DB_PASSWORD: ${BILLING_DB_PASSWORD}
       DB_HOST: billing-db
